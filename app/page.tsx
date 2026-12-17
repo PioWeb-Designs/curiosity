@@ -1,58 +1,63 @@
-import { DeployButton } from "@/components/deploy-button";
-import { EnvVarWarning } from "@/components/env-var-warning";
-import { AuthButton } from "@/components/auth-button";
-import { Hero } from "@/components/hero";
-import { ThemeSwitcher } from "@/components/theme-switcher";
-import { ConnectSupabaseSteps } from "@/components/tutorial/connect-supabase-steps";
-import { SignUpUserSteps } from "@/components/tutorial/sign-up-user-steps";
-import { hasEnvVars } from "@/lib/utils";
 import Link from "next/link";
-import { Suspense } from "react";
+import InstallButton from "@/components/InstallButton";
+import { Atom, FlaskConical, GraduationCap, Lightbulb, Users } from "lucide-react";
 
-export default function Home() {
+const nav = ["Explore", "Communities", "About", "Blog"];
+const features = [
+  { title: "Discover", Icon: Lightbulb },
+  { title: "Experiment", Icon: FlaskConical },
+  { title: "Collaborate", Icon: Users },
+  { title: "Learn", Icon: GraduationCap },
+];
+
+export default function LandingPage() {
   return (
-    <main className="min-h-screen flex flex-col items-center">
-      <div className="flex-1 w-full flex flex-col gap-20 items-center">
-        <nav className="w-full flex justify-center border-b border-b-foreground/10 h-16">
-          <div className="w-full max-w-5xl flex justify-between items-center p-3 px-5 text-sm">
-            <div className="flex gap-5 items-center font-semibold">
-              <Link href={"/"}>Next.js Supabase Starter</Link>
-              <div className="flex items-center gap-2">
-                <DeployButton />
-              </div>
-            </div>
-            {!hasEnvVars ? (
-              <EnvVarWarning />
-            ) : (
-              <Suspense>
-                <AuthButton />
-              </Suspense>
-            )}
-          </div>
+    <main
+      className="min-h-screen bg-[#06102b] bg-cover bg-right text-white"
+      style={{ backgroundImage: "linear-gradient(90deg, #06102b 25%, rgba(6,16,43,.55) 55%, transparent), url('/hero.jpg')" }}
+    >
+      <header className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-6 py-5">
+        <Link href="/" className="flex items-center gap-2 text-2xl font-extrabold">
+          <Atom className="text-[#2f8bff]" size={32} /> Curiosity</Link>
+        <nav className="hidden gap-8 text-sm md:flex">
+          {nav.map((item) => (
+            <Link key={item} href={`/${item.toLowerCase()}`} className="hover:text-blue-300">
+              {item}
+            </Link>
+          ))}
         </nav>
-        <div className="flex-1 flex flex-col gap-20 max-w-5xl p-5">
-          <Hero />
-          <main className="flex-1 flex flex-col gap-6 px-4">
-            <h2 className="font-medium text-xl mb-4">Next steps</h2>
-            {hasEnvVars ? <SignUpUserSteps /> : <ConnectSupabaseSteps />}
-          </main>
+        <div className="flex gap-2 text-sm font-semibold">
+          <Link href="/auth/login" className="rounded-full border border-white/40 px-4 py-2">Log In</Link>
+          <Link href="/auth/sign-up" className="rounded-full bg-[#0866f2] px-4 py-2">Sign Up</Link>
         </div>
+      </header>
 
-        <footer className="w-full flex items-center justify-center border-t mx-auto text-center text-xs gap-8 py-16">
-          <p>
-            Powered by{" "}
-            <a
-              href="https://supabase.com/?utm_source=create-next-app&utm_medium=template&utm_term=nextjs"
-              target="_blank"
-              className="font-bold hover:underline"
-              rel="noreferrer"
-            >
-              Supabase
-            </a>
-          </p>
-          <ThemeSwitcher />
-        </footer>
-      </div>
+      <section className="mx-auto max-w-6xl px-6 py-20">
+        <h1 className="max-w-2xl text-5xl font-extrabold leading-tight md:text-7xl">
+          A community for <span className="block text-[#a9c8ff]">curious minds</span>
+        </h1>
+        <p className="mt-5 max-w-md text-lg text-blue-100">
+          Ask questions, run experiments, share discoveries and learn from people around the world.
+        </p>
+
+        <ul className="mt-10 flex max-w-xl divide-x divide-white/20">
+          {features.map(({ title, Icon }) => (
+            <li key={title} className="flex flex-1 flex-col items-center gap-2 text-xs font-semibold sm:text-sm">
+              <Icon size={28} /> {title}
+            </li>
+          ))}
+        </ul>
+
+        <div className="mt-10 flex flex-wrap gap-3 font-semibold">
+          <Link href="/auth/sign-up" className="rounded-full bg-[#0866f2] px-6 py-3">
+            Join Curiosity — It’s Free
+          </Link>
+          <Link href="/explore" className="rounded-full border border-white/50 px-6 py-3">
+            Explore as a Visitor
+          </Link>
+          <InstallButton />
+        </div>
+      </section>
     </main>
   );
 }

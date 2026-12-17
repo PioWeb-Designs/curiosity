@@ -29,6 +29,7 @@ export default function RootLayout({
       <body className={`${geistSans.className} antialiased`}>
         <ThemeProvider
           attribute="class"
+           forcedTheme="light"
           defaultTheme="system"
           enableSystem
           disableTransitionOnChange
