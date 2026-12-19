@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Bookmark, Heart, MessageCircle, Trash2 } from "lucide-react";
+import { Bookmark, Flag, Heart, MessageCircle, Trash2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 
 type Author = { full_name: string | null; username: string };
@@ -30,6 +30,9 @@ export default function LiveFeed({ search = "", type = "", mine = false, savedOn
   const [text, setText] = useState("");
   const [message, setMessage] = useState("Loading...");
   const [confirming, setConfirming] = useState("");
+  const [reporting, setReporting] = useState("");
+  const [reason, setReason] = useState("Spam");
+  const [notice, setNotice] = useState("");
 
   const load = useCallback(async () => {
     const request = ++latest.current;
@@ -96,6 +99,15 @@ export default function LiveFeed({ search = "", type = "", mine = false, savedOn
     load();
   }
 
+  async function report(post: Post) {
+    const { error } = await createClient().from("reports").insert({ post_id: post.id, reason });
+    setReporting("");
+    if (error) {
+      return setNotice(error.code === "23505" ? "You already reported this post." : error.message);
+    }
+    setNotice("Thanks. We will review this post.");
+  }
+
   async function addComment(e: React.FormEvent, postId: string) {
     e.preventDefault();
     if (!text.trim()) return;
@@ -110,6 +122,7 @@ export default function LiveFeed({ search = "", type = "", mine = false, savedOn
   return (
     <>
       {message && <p className="text-slate-500">{message}</p>}
+      {notice && <p role="status" className="rounded-lg bg-blue-50 p-3 text-sm">{notice}</p>}
       {posts.map((p) => {
         const liked = p.likes.some((l) => l.user_id === userId);
         return (
@@ -152,6 +165,26 @@ export default function LiveFeed({ search = "", type = "", mine = false, savedOn
                 <Bookmark size={18} className={p.saves.length ? "fill-blue-600 text-blue-600" : ""} />
                 {p.saves.length ? "Saved" : "Save"}
               </button>
+              {p.author_id !== userId && userId && (
+                reporting === p.id ? (
+                  <span className="flex flex-wrap items-center gap-2">
+                    <select value={reason} onChange={(e) => setReason(e.target.value)} aria-label="Reason"
+                      className="rounded border bg-white p-1 text-xs">
+                      <option>Spam</option>
+                      <option>Harassment or hate</option>
+                      <option>Nudity or violence</option>
+                      <option>Misinformation</option>
+                      <option>Other</option>
+                    </select>
+                    <button onClick={() => report(p)} className="font-semibold text-red-600">Send</button>
+                    <button onClick={() => setReporting("")}>Cancel</button>
+                  </span>
+                ) : (
+                  <button onClick={() => { setReporting(p.id); setNotice(""); }} aria-label="Report post" className="flex items-center gap-1 text-slate-500">
+                    <Flag size={18} />
+                  </button>
+                )
+              )}
               {p.author_id === userId && (
                 confirming === p.id ? (
                   <span className="flex items-center gap-2">
