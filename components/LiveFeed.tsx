@@ -1,12 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Bookmark, Heart, MessageCircle } from "lucide-react";
+import { Bookmark, Heart, MessageCircle, Trash2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 
 type Author = { full_name: string | null; username: string };
 type Post = {
   id: string;
+  author_id: string;
   type: string;
   body: string;
   title: string | null;
@@ -28,6 +29,7 @@ export default function LiveFeed({ search = "", type = "", mine = false, savedOn
   const [open, setOpen] = useState("");
   const [text, setText] = useState("");
   const [message, setMessage] = useState("Loading...");
+  const [confirming, setConfirming] = useState("");
 
   const load = useCallback(async () => {
     const request = ++latest.current;
@@ -40,7 +42,7 @@ export default function LiveFeed({ search = "", type = "", mine = false, savedOn
 
     let query = supabase
       .from("posts")
-      .select(`id, type, title, sections, body, image_path, created_at,
+      .select(`id, author_id, type, title, sections, body, image_path, created_at,
         profiles!posts_author_id_fkey(full_name, username),
         likes(user_id),
         saves${savedOnly ? "!inner" : ""}(user_id),
@@ -82,6 +84,15 @@ export default function LiveFeed({ search = "", type = "", mine = false, savedOn
       ? await saves.delete().eq("post_id", post.id).eq("user_id", userId)
       : await saves.insert({ post_id: post.id });
     if (error) return setMessage(error.message);
+    load();
+  }
+
+  async function deletePost(post: Post) {
+    const supabase = createClient();
+    const { error } = await supabase.from("posts").delete().eq("id", post.id);
+    if (error) return setMessage(error.message);
+    if (post.image_path) await supabase.storage.from("post-images").remove([post.image_path]);
+    setConfirming("");
     load();
   }
 
@@ -141,6 +152,18 @@ export default function LiveFeed({ search = "", type = "", mine = false, savedOn
                 <Bookmark size={18} className={p.saves.length ? "fill-blue-600 text-blue-600" : ""} />
                 {p.saves.length ? "Saved" : "Save"}
               </button>
+              {p.author_id === userId && (
+                confirming === p.id ? (
+                  <span className="flex items-center gap-2">
+                    <button onClick={() => deletePost(p)} className="font-semibold text-red-600">Yes, delete</button>
+                    <button onClick={() => setConfirming("")}>Cancel</button>
+                  </span>
+                ) : (
+                  <button onClick={() => setConfirming(p.id)} aria-label="Delete post" className="flex items-center gap-1 text-slate-500">
+                    <Trash2 size={18} />
+                  </button>
+                )
+              )}
             </div>
 
             {open === p.id && (
