@@ -20,11 +20,12 @@ type Post = {
   comments: { id: string; body: string; created_at: string; profiles: Author }[];
 };
 
-type Props = { search?: string; type?: string; mine?: boolean; savedOnly?: boolean };
+type Props = { feed?: "for-you" | "following" | "trending" | "latest"; search?: string; type?: string; mine?: boolean; savedOnly?: boolean };
 
-export default function LiveFeed({ search = "", type = "", mine = false, savedOnly = false }: Props) {
+export default function LiveFeed({ feed = "latest", search = "", type = "", mine = false, savedOnly = false }: Props) {
   const latest = useRef(0);
   const [posts, setPosts] = useState<Post[]>([]);
+  const [following, setFollowing] = useState<string[]>([]);
   const [userId, setUserId] = useState("");
   const [open, setOpen] = useState("");
   const [text, setText] = useState("");
@@ -41,7 +42,18 @@ export default function LiveFeed({ search = "", type = "", mine = false, savedOn
     const me = auth.user?.id ?? "";
     setUserId(me);
 
-    if ((mine || savedOnly) && !me) return setMessage("Please log in to see this.");
+    if ((mine || savedOnly || feed === "following") && !me) return setMessage("Please log in to see this.");
+
+    let followed: string[] = [];
+    if (me) {
+      const { data: rows } = await supabase.from("follows").select("followee_id").eq("follower_id", me);
+      followed = (rows ?? []).map((row) => row.followee_id);
+      setFollowing(followed);
+    }
+    if (feed === "following" && followed.length === 0) {
+      setPosts([]);
+      return setMessage("Follow people to see their posts here.");
+    }
 
     let query = supabase
       .from("posts")
@@ -52,6 +64,10 @@ export default function LiveFeed({ search = "", type = "", mine = false, savedOn
         comments(id, body, created_at, profiles!comments_author_id_fkey(full_name, username))`);
 
     if (mine) query = query.eq("author_id", me);
+    if (feed === "following") query = query.in("author_id", followed);
+    if (feed === "trending") {
+      query = query.gte("created_at", new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString());
+    }
     if (type) query = query.eq("type", type);
     const term = search.replace(/[,()%*_"\\]/g, " ").trim();
     if (term) query = query.or(`title.ilike.%${term}%,body.ilike.%${term}%`);
@@ -59,13 +75,18 @@ export default function LiveFeed({ search = "", type = "", mine = false, savedOn
     const { data, error } = await query
       .order("created_at", { ascending: false })
       .order("created_at", { referencedTable: "comments", ascending: true })
-      .limit(20);
+      .limit(feed === "trending" ? 100 : 20);
 
     if (request !== latest.current) return;
     if (error) return setMessage(error.message);
-    setPosts(data as unknown as Post[]);
-    setMessage(data.length ? "" : "Nothing here yet.");
-  }, [search, type, mine, savedOnly]);
+    let list = data as unknown as Post[];
+    if (feed === "trending") {
+      const score = (p: Post) => p.likes.length + p.comments.length * 2;
+      list = [...list].sort((a, b) => score(b) - score(a)).slice(0, 20);
+    }
+    setPosts(list);
+    setMessage(list.length ? "" : "Nothing here yet.");
+  }, [feed, search, type, mine, savedOnly]);
 
   useEffect(() => {
     load();
@@ -99,6 +120,15 @@ export default function LiveFeed({ search = "", type = "", mine = false, savedOn
     load();
   }
 
+  async function toggleFollow(authorId: string) {
+    const table = createClient().from("follows");
+    const { error } = following.includes(authorId)
+      ? await table.delete().eq("followee_id", authorId).eq("follower_id", userId)
+      : await table.insert({ followee_id: authorId });
+    if (error) return setMessage(error.message);
+    load();
+  }
+
   async function report(post: Post) {
     const { error } = await createClient().from("reports").insert({ post_id: post.id, reason });
     setReporting("");
@@ -128,7 +158,15 @@ export default function LiveFeed({ search = "", type = "", mine = false, savedOn
         return (
           <article key={p.id} className="rounded-xl border bg-white p-4">
             <span className="float-right rounded-full bg-violet-100 px-3 py-1 text-xs font-semibold text-violet-700">{p.type}</span>
-            <p className="font-bold">{p.profiles.full_name || "New member"}</p>
+            <p className="flex items-center gap-2 font-bold">
+              {p.profiles.full_name || "New member"}
+              {userId && p.author_id !== userId && (
+                <button onClick={() => toggleFollow(p.author_id)}
+                  className="rounded-full border px-2 py-0.5 text-xs font-semibold text-blue-600">
+                  {following.includes(p.author_id) ? "Following" : "Follow"}
+                </button>
+              )}
+            </p>
             <p className="text-xs text-slate-500">
               @{p.profiles.username} · {new Date(p.created_at).toLocaleDateString("en-GB")}
             </p>

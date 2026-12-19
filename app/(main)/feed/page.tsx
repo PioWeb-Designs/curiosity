@@ -1,22 +1,32 @@
+"use client";
+
+import { useState } from "react";
 import LiveFeed from "@/components/LiveFeed";
 
-const tabs = ["For You", "Following", "Trending", "Latest"];
+const tabs = [
+  ["For You", "for-you"],
+  ["Following", "following"],
+  ["Trending", "trending"],
+  ["Latest", "latest"],
+] as const;
 const interests = ["Science", "Technology", "Nature", "Engineering", "Creativity", "Health"];
 const box = "rounded-xl border bg-white p-4";
 
 export default function FeedPage() {
+  const [feed, setFeed] = useState<(typeof tabs)[number][1]>("for-you");
+
   return (
     <div className="mx-auto grid max-w-5xl gap-6 lg:grid-cols-[1fr_280px]">
       <section className="space-y-4">
-        <input placeholder="Search Curiosity..." className="w-full rounded-full border bg-white px-4 py-2" />
         <div className="flex gap-6 text-sm font-semibold">
-          {tabs.map((tab, i) => (
-            <button key={tab} className={i === 0 ? "border-b-2 border-blue-600 pb-1 text-blue-600" : "pb-1"}>
-              {tab}
+          {tabs.map(([label, value]) => (
+            <button key={value} onClick={() => setFeed(value)} aria-pressed={feed === value}
+              className={feed === value ? "border-b-2 border-blue-600 pb-1 text-blue-600" : "pb-1"}>
+              {label}
             </button>
           ))}
         </div>
-        <LiveFeed />
+        <LiveFeed feed={feed} />
       </section>
 
       <aside className="space-y-4">
@@ -29,12 +39,8 @@ export default function FeedPage() {
           </div>
         </div>
         <div className={box}>
-          <h3 className="font-bold">🏆 Curiosity Challenge</h3>
+          <h3 className="font-bold">Curiosity Challenge</h3>
           <p className="text-sm">Grow something without soil.</p>
-        </div>
-        <div className={box}>
-          <h3 className="font-bold">Suggested Communities</h3>
-          <p className="text-sm">Electronics & Engineering · 92K members</p>
         </div>
       </aside>
     </div>

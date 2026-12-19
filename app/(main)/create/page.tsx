@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import PhotoPicker from "@/components/PhotoPicker";
 import ReportEditor from "@/components/ReportEditor";
@@ -15,6 +15,15 @@ export default function CreatePage() {
   const [body, setBody] = useState("");
   const [type, setType] = useState("Discovery");
   const [visibility, setVisibility] = useState("public");
+
+  useEffect(() => {
+    const supabase = createClient();
+    supabase.auth.getUser().then(({ data }) => {
+      if (!data.user) return;
+      supabase.from("profiles").select("default_visibility").eq("id", data.user.id).maybeSingle()
+        .then(({ data: row }) => { if (row?.default_visibility) setVisibility(row.default_visibility); });
+    });
+  }, []);
   const [file, setFile] = useState<File | null>(null);
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);

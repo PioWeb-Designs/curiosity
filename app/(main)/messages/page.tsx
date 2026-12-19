@@ -109,7 +109,7 @@ export default function MessagesPage() {
     const { error } = await createClient()
       .from("messages")
       .insert({ recipient_id: active.id, body: text.trim() });
-    if (error) return setError(error.message);
+    if (error) return setError(error.code === "42501" ? "This person is not accepting messages from you." : error.message);
     setText("");
     setError("");
     load();
