@@ -53,7 +53,11 @@ export default function SignUpPage() {
 
           <label className="flex items-start gap-2 text-left text-xs">
             <input required type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
-            <span>I confirm that I am 18 years or older, and I agree to the Terms of Service and Privacy Policy.</span>
+            <span>
+              I confirm that I am 18 years or older, and I agree to the{" "}
+              <Link href="/auth/terms" className="underline">Terms of Service</Link> and{" "}
+              <Link href="/auth/privacy" className="underline">Privacy Policy</Link>.
+            </span>
           </label>
 
           {message && <p role="alert" className="text-sm text-red-600">{message}</p>}
