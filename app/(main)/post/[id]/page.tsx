@@ -1,30 +1,24 @@
+"use client";
+
 import { Suspense } from "react";
-import { notFound } from "next/navigation";
-import PostCard from "@/components/PostCard";
-import Discussion from "@/components/Discussion";
-import { posts } from "@/lib/sample-data";
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import LiveFeed from "@/components/LiveFeed";
 
-type Props = { params: Promise<{ id: string }> };
-
-async function Post({ params }: Props) {
-  const { id } = await params;
-  const post = posts.find((p) => p.id === id);
-  if (!post) notFound();
-
+function PostContent() {
+  const { id } = useParams<{ id: string }>();
   return (
-    <div className="mx-auto grid max-w-5xl gap-6 lg:grid-cols-[1fr_320px]">
-      <div>
-        <PostCard post={post} />
-      </div>
-      <Discussion />
+    <div className="mx-auto max-w-2xl space-y-4">
+      <Link href="/feed" className="text-sm font-semibold text-blue-600">Back to Home</Link>
+      <LiveFeed postId={id} />
     </div>
   );
 }
 
-export default function PostPage({ params }: Props) {
+export default function PostPage() {
   return (
     <Suspense fallback={<p>Loading...</p>}>
-      <Post params={params} />
+      <PostContent />
     </Suspense>
   );
 }

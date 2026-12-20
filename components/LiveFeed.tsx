@@ -20,14 +20,14 @@ type Post = {
   comments: { id: string; body: string; created_at: string; profiles: Author }[];
 };
 
-type Props = { feed?: "for-you" | "following" | "trending" | "latest"; search?: string; type?: string; mine?: boolean; savedOnly?: boolean };
+type Props = { postId?: string; authorId?: string; feed?: "for-you" | "following" | "trending" | "latest"; search?: string; type?: string; mine?: boolean; savedOnly?: boolean };
 
-export default function LiveFeed({ feed = "latest", search = "", type = "", mine = false, savedOnly = false }: Props) {
+export default function LiveFeed({ postId = "", authorId = "", feed = "latest", search = "", type = "", mine = false, savedOnly = false }: Props) {
   const latest = useRef(0);
   const [posts, setPosts] = useState<Post[]>([]);
   const [following, setFollowing] = useState<string[]>([]);
   const [userId, setUserId] = useState("");
-  const [open, setOpen] = useState("");
+  const [open, setOpen] = useState(postId);
   const [text, setText] = useState("");
   const [message, setMessage] = useState("Loading...");
   const [confirming, setConfirming] = useState("");
@@ -64,6 +64,8 @@ export default function LiveFeed({ feed = "latest", search = "", type = "", mine
         comments(id, body, created_at, profiles!comments_author_id_fkey(full_name, username))`);
 
     if (mine) query = query.eq("author_id", me);
+    if (authorId) query = query.eq("author_id", authorId);
+    if (postId) query = query.eq("id", postId);
     if (feed === "following") query = query.in("author_id", followed);
     if (feed === "trending") {
       query = query.gte("created_at", new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString());
@@ -86,7 +88,7 @@ export default function LiveFeed({ feed = "latest", search = "", type = "", mine
     }
     setPosts(list);
     setMessage(list.length ? "" : "Nothing here yet.");
-  }, [feed, search, type, mine, savedOnly]);
+  }, [postId, authorId, feed, search, type, mine, savedOnly]);
 
   useEffect(() => {
     load();

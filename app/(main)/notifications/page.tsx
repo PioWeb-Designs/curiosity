@@ -1,10 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 
 type Notification = {
   id: string;
+  post_id: string;
   type: "like" | "comment";
   created_at: string;
   read_at: string | null;
@@ -27,7 +29,7 @@ export default function NotificationsPage() {
 
       const { data, error } = await supabase
         .from("notifications")
-        .select(`id, type, created_at, read_at,
+        .select(`id, post_id, type, created_at, read_at,
           actor:profiles!notifications_actor_id_fkey(full_name, username),
           post:posts(title, body)`)
         .order("created_at", { ascending: false })
@@ -67,15 +69,18 @@ export default function NotificationsPage() {
           {shown.map((n) => {
             const who = n.actor.full_name || n.actor.username;
             return (
-              <li key={n.id} className={`flex items-center gap-3 p-4 ${n.read_at ? "" : "bg-blue-50"}`}>
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-100 font-bold text-blue-700">
-                  {who[0].toUpperCase()}
-                </span>
-                <p className="min-w-0 flex-1 break-words text-sm">
-                  <b>{who}</b> {n.type === "like" ? "liked" : "commented on"} your post “
-                  {(n.post.title || n.post.body).slice(0, 60)}”
-                </p>
-                <span className="text-xs text-slate-500">{new Date(n.created_at).toLocaleDateString("en-GB")}</span>
+              <li key={n.id}>
+                <Link href={`/post/${n.post_id}`}
+                  className={`flex items-center gap-3 p-4 hover:bg-slate-50 ${n.read_at ? "" : "bg-blue-50"}`}>
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-100 font-bold text-blue-700">
+                    {who[0].toUpperCase()}
+                  </span>
+                  <p className="min-w-0 flex-1 break-words text-sm">
+                    <b>{who}</b> {n.type === "like" ? "liked" : "commented on"} your post &quot;
+                    {(n.post.title || n.post.body).slice(0, 60)}&quot;
+                  </p>
+                  <span className="text-xs text-slate-500">{new Date(n.created_at).toLocaleDateString("en-GB")}</span>
+                </Link>
               </li>
             );
           })}
