@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import LiveFeed from "@/components/LiveFeed";
 
 const tabs = [
@@ -34,7 +35,7 @@ export default function FeedPage() {
           <h3 className="mb-3 font-bold">Your Interests</h3>
           <div className="flex flex-wrap gap-2">
             {interests.map((item) => (
-              <span key={item} className="rounded-full bg-blue-50 px-3 py-1 text-xs">{item}</span>
+              <Link key={item} href={`/topic/${item.toLowerCase()}`} className="rounded-full bg-blue-50 px-3 py-1 text-xs hover:bg-blue-100">{item}</Link>
             ))}
           </div>
         </div>
