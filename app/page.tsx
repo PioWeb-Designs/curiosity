@@ -1,8 +1,13 @@
 import Link from "next/link";
-import InstallButton from "@/components/InstallButton";
 import { Atom, FlaskConical, GraduationCap, Lightbulb, Users } from "lucide-react";
+import InstallButton from "@/components/InstallButton";
 
-const nav = ["Explore", "Communities", "About", "Blog"];
+const nav = [
+  ["Explore", "/explore"],
+  ["Communities", "/communities"],
+  ["About", "/auth/about"],
+  ["Blog", "/auth/blog"],
+];
 const features = [
   { title: "Discover", Icon: Lightbulb },
   { title: "Experiment", Icon: FlaskConical },
@@ -18,11 +23,12 @@ export default function LandingPage() {
     >
       <header className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-6 py-5">
         <Link href="/" className="flex items-center gap-2 text-2xl font-extrabold">
-          <Atom className="text-[#2f8bff]" size={32} /> Curiosity</Link>
+          <Atom className="text-[#2f8bff]" size={32} /> Curiosity
+        </Link>
         <nav className="hidden gap-8 text-sm md:flex">
-          {nav.map((item) => (
-            <Link key={item} href={`/${item.toLowerCase()}`} className="hover:text-blue-300">
-              {item}
+          {nav.map(([label, href]) => (
+            <Link key={label} href={href} className="hover:text-blue-300">
+              {label}
             </Link>
           ))}
         </nav>
@@ -50,7 +56,7 @@ export default function LandingPage() {
 
         <div className="mt-10 flex flex-wrap gap-3 font-semibold">
           <Link href="/auth/sign-up" className="rounded-full bg-[#0866f2] px-6 py-3">
-            Join Curiosity — It’s Free
+            {"Join Curiosity \u2014 It\u2019s Free"}
           </Link>
           <Link href="/explore" className="rounded-full border border-white/50 px-6 py-3">
             Explore as a Visitor
