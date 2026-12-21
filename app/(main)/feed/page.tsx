@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import LiveFeed from "@/components/LiveFeed";
+import NewsList from "@/components/NewsList";
 
 const tabs = [
   ["For You", "for-you"],
@@ -27,7 +28,7 @@ export default function FeedPage() {
             </button>
           ))}
         </div>
-        <LiveFeed feed={feed} />
+        {feed === "trending" || feed === "latest" ? <NewsList feed={feed} /> : <LiveFeed feed={feed} />}
       </section>
 
       <aside className="space-y-4">
@@ -35,7 +36,8 @@ export default function FeedPage() {
           <h3 className="mb-3 font-bold">Your Interests</h3>
           <div className="flex flex-wrap gap-2">
             {interests.map((item) => (
-              <Link key={item} href={`/topic/${item.toLowerCase()}`} className="rounded-full bg-blue-50 px-3 py-1 text-xs hover:bg-blue-100">{item}</Link>
+              <Link key={item} href={`/topic/${item.toLowerCase()}`}
+                className="rounded-full bg-blue-50 px-3 py-1 text-xs hover:bg-blue-100">{item}</Link>
             ))}
           </div>
         </div>
