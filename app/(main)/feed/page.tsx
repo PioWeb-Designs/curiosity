@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import FollowingBar from "@/components/FollowingBar";
 import LiveFeed from "@/components/LiveFeed";
 import NewsList from "@/components/NewsList";
 
@@ -28,6 +29,7 @@ export default function FeedPage() {
             </button>
           ))}
         </div>
+        {feed === "following" && <FollowingBar />}
         {feed === "trending" || feed === "latest" ? <NewsList feed={feed} /> : <LiveFeed feed={feed} />}
       </section>
 

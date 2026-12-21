@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import PhotoPicker from "@/components/PhotoPicker";
 import ReportEditor from "@/components/ReportEditor";
+import CommunityPicker from "@/components/CommunityPicker";
 import { createClient } from "@/lib/supabase/client";
 
 const tabs = ["Quick Curiosity", "Experiment Report"];
@@ -27,6 +28,7 @@ export default function CreatePage() {
   const [file, setFile] = useState<File | null>(null);
   const [message, setMessage] = useState("");
   const [topic, setTopic] = useState("");
+  const [communityId, setCommunityId] = useState("");
   const [loading, setLoading] = useState(false);
 
   function fail(text: string) {
@@ -50,7 +52,7 @@ export default function CreatePage() {
 
     const { error } = await supabase
       .from("posts")
-      .insert({ type, topic: topic || null, body: body.trim(), visibility, image_path });
+      .insert({ type, topic: topic || null, community_id: communityId || null, body: body.trim(), visibility, image_path });
     if (error) return fail(error.message);
     router.push("/feed");
     setBody("");
@@ -83,6 +85,7 @@ export default function CreatePage() {
               <option>Question</option>
               <option>Experiment</option>
             </select>
+            <CommunityPicker value={communityId} onChange={setCommunityId} />
             <select aria-label="Topic" className="rounded-lg border bg-white p-2 text-sm" value={topic} onChange={(e) => setTopic(e.target.value)}><option value="">No topic</option><option>Science</option><option>Technology</option><option>Nature</option><option>Engineering</option><option>Creativity</option><option>Health</option></select>
             <select aria-label="Who can see this" className={field} value={visibility} onChange={(e) => setVisibility(e.target.value)}>
               <option value="public">Public</option>

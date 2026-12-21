@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Bookmark, Flag, Heart, MessageCircle, Trash2 } from "lucide-react";
+import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 
 type Author = { full_name: string | null; username: string };
@@ -17,12 +18,13 @@ type Post = {
   profiles: Author;
   likes: { user_id: string }[];
   saves: { user_id: string }[];
+  community: { id: string; name: string } | null;
   comments: { id: string; body: string; created_at: string; profiles: Author }[];
 };
 
-type Props = { topic?: string; postId?: string; authorId?: string; feed?: "for-you" | "following" | "trending" | "latest"; search?: string; type?: string; mine?: boolean; savedOnly?: boolean };
+type Props = { communityId?: string; topic?: string; postId?: string; authorId?: string; feed?: "for-you" | "following" | "trending" | "latest"; search?: string; type?: string; mine?: boolean; savedOnly?: boolean };
 
-export default function LiveFeed({ topic = "", postId = "", authorId = "", feed = "latest", search = "", type = "", mine = false, savedOnly = false }: Props) {
+export default function LiveFeed({ communityId = "", topic = "", postId = "", authorId = "", feed = "latest", search = "", type = "", mine = false, savedOnly = false }: Props) {
   const latest = useRef(0);
   const [posts, setPosts] = useState<Post[]>([]);
   const [following, setFollowing] = useState<string[]>([]);
@@ -50,15 +52,21 @@ export default function LiveFeed({ topic = "", postId = "", authorId = "", feed 
       followed = (rows ?? []).map((row) => row.followee_id);
       setFollowing(followed);
     }
-    if (feed === "following" && followed.length === 0) {
+    let joined: string[] = [];
+    if (feed === "following" && me) {
+      const { data: rows } = await supabase.from("community_members").select("community_id").eq("user_id", me);
+      joined = (rows ?? []).map((row) => row.community_id);
+    }
+    if (feed === "following" && followed.length === 0 && joined.length === 0) {
       setPosts([]);
-      return setMessage("Follow people to see their posts here.");
+      return setMessage("Follow people or join communities to see their posts here.");
     }
 
     let query = supabase
       .from("posts")
       .select(`id, author_id, type, title, sections, body, image_path, created_at,
         profiles!posts_author_id_fkey(full_name, username),
+        community:communities(id, name),
         likes(user_id),
         saves${savedOnly ? "!inner" : ""}(user_id),
         comments(id, body, created_at, profiles!comments_author_id_fkey(full_name, username))`);
@@ -67,7 +75,13 @@ export default function LiveFeed({ topic = "", postId = "", authorId = "", feed 
     if (authorId) query = query.eq("author_id", authorId);
     if (postId) query = query.eq("id", postId);
     if (topic) query = query.eq("topic", topic);
-    if (feed === "following") query = query.in("author_id", followed);
+    if (communityId) query = query.eq("community_id", communityId);
+    if (feed === "following") {
+      const parts: string[] = [];
+      if (followed.length) parts.push(`author_id.in.(${followed.join(",")})`);
+      if (joined.length) parts.push(`community_id.in.(${joined.join(",")})`);
+      query = query.or(parts.join(","));
+    }
     if (feed === "trending") {
       query = query.gte("created_at", new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString());
     }
@@ -89,7 +103,7 @@ export default function LiveFeed({ topic = "", postId = "", authorId = "", feed 
     }
     setPosts(list);
     setMessage(list.length ? "" : "Nothing here yet.");
-  }, [topic, postId, authorId, feed, search, type, mine, savedOnly]);
+  }, [communityId, topic, postId, authorId, feed, search, type, mine, savedOnly]);
 
   useEffect(() => {
     load();
@@ -173,6 +187,7 @@ export default function LiveFeed({ topic = "", postId = "", authorId = "", feed 
             <p className="text-xs text-slate-500">
               @{p.profiles.username} · {new Date(p.created_at).toLocaleDateString("en-GB")}
             </p>
+            {p.community && <Link href={`/communities/${p.community.id}`} className="mt-1 inline-block text-xs font-semibold text-blue-600">in {p.community.name}</Link>}
             {p.title && <h2 className="mt-3 break-words text-lg font-bold">{p.title}</h2>}
             {p.sections ? (
               <details className="mt-2 text-sm">

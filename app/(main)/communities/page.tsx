@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { Search, Users } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 
@@ -98,7 +99,7 @@ export default function CommunitiesPage() {
             <div key={c.id} className="mt-4 flex items-center gap-3">
               <span className="rounded-full bg-blue-100 p-2 text-blue-700"><Users size={20} /></span>
               <div className="min-w-0 flex-1">
-                <p className="break-words text-sm font-bold">{c.name}</p>
+                <Link href={`/communities/${c.id}`} className="block break-words text-sm font-bold hover:text-blue-600">{c.name}</Link>
                 <p className="text-xs text-slate-500">
                   {c.members[0]?.count ?? 0} {c.members[0]?.count === 1 ? "member" : "members"}
                 </p>

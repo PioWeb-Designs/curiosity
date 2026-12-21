@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import PhotoPicker from "@/components/PhotoPicker";
+import CommunityPicker from "@/components/CommunityPicker";
 import { createClient } from "@/lib/supabase/client";
 
 const sections = [
@@ -30,6 +31,7 @@ export default function ReportEditor() {
   }, []);
   const [message, setMessage] = useState("");
   const [topic, setTopic] = useState("");
+  const [communityId, setCommunityId] = useState("");
   const [loading, setLoading] = useState(false);
 
   const filled = sections
@@ -67,6 +69,7 @@ export default function ReportEditor() {
     const { error } = await supabase.from("posts").insert({
       type: "Experiment",
       topic: topic || null,
+      community_id: communityId || null,
       title: title.trim(),
       body: filled[0].text.slice(0, 5000),
       sections: filled,
@@ -119,7 +122,8 @@ export default function ReportEditor() {
         </p>
       )}
       <div className="flex justify-end gap-3">
-        <select aria-label="Topic" className="rounded-lg border bg-white p-2 text-sm" value={topic} onChange={(e) => setTopic(e.target.value)}><option value="">No topic</option><option>Science</option><option>Technology</option><option>Nature</option><option>Engineering</option><option>Creativity</option><option>Health</option></select>
+        <CommunityPicker value={communityId} onChange={setCommunityId} />
+            <select aria-label="Topic" className="rounded-lg border bg-white p-2 text-sm" value={topic} onChange={(e) => setTopic(e.target.value)}><option value="">No topic</option><option>Science</option><option>Technology</option><option>Nature</option><option>Engineering</option><option>Creativity</option><option>Health</option></select>
             <select aria-label="Who can see this" value={visibility} onChange={(e) => setVisibility(e.target.value)}
           className="rounded-lg border bg-white p-2 text-sm">
           <option value="public">Public</option>
