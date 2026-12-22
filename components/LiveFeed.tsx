@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Bookmark, Flag, Heart, MessageCircle, Trash2 } from "lucide-react";
+import { Bookmark, Flag, Heart, MessageCircle, SmilePlus, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 
@@ -16,11 +16,27 @@ type Post = {
   image_path: string | null;
   created_at: string;
   profiles: Author;
-  likes: { user_id: string }[];
+  likes: { user_id: string; reaction: string }[];
   saves: { user_id: string }[];
   community: { id: string; name: string } | null;
   comments: { id: string; body: string; created_at: string; profiles: Author }[];
 };
+
+const reactions: [string, string][] = [
+  ["like", "\u2764\uFE0F"],
+  ["laugh", "\u{1F602}"],
+  ["wow", "\u{1F62E}"],
+  ["sad", "\u{1F622}"],
+  ["pray", "\u{1F64F}"],
+  ["clap", "\u{1F44F}"],
+  ["idea", "\u{1F4A1}"],
+];
+const emojiOf = (key: string) => reactions.find(([k]) => k === key)?.[1] ?? "\u2764\uFE0F";
+function summary(likes: { reaction: string }[]) {
+  const counts = new Map<string, number>();
+  likes.forEach((l) => counts.set(l.reaction, (counts.get(l.reaction) ?? 0) + 1));
+  return [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k]) => emojiOf(k)).join("");
+}
 
 type Props = { communityId?: string; topic?: string; postId?: string; authorId?: string; feed?: "for-you" | "following" | "trending" | "latest"; search?: string; type?: string; mine?: boolean; savedOnly?: boolean };
 
@@ -34,6 +50,7 @@ export default function LiveFeed({ communityId = "", topic = "", postId = "", au
   const [message, setMessage] = useState("Loading...");
   const [confirming, setConfirming] = useState("");
   const [reporting, setReporting] = useState("");
+  const [picking, setPicking] = useState("");
   const [reason, setReason] = useState("Spam");
   const [notice, setNotice] = useState("");
 
@@ -67,7 +84,7 @@ export default function LiveFeed({ communityId = "", topic = "", postId = "", au
       .select(`id, author_id, type, title, sections, body, image_path, created_at,
         profiles!posts_author_id_fkey(full_name, username),
         community:communities(id, name),
-        likes(user_id),
+        likes(user_id, reaction),
         saves${savedOnly ? "!inner" : ""}(user_id),
         comments(id, body, created_at, profiles!comments_author_id_fkey(full_name, username))`);
 
@@ -137,6 +154,19 @@ export default function LiveFeed({ communityId = "", topic = "", postId = "", au
     load();
   }
 
+  async function react(post: Post, reaction: string) {
+    const table = createClient().from("likes");
+    const mine = post.likes.find((l) => l.user_id === userId);
+    const { error } = !mine
+      ? await table.insert({ post_id: post.id, reaction })
+      : mine.reaction === reaction
+        ? await table.delete().eq("post_id", post.id).eq("user_id", userId)
+        : await table.update({ reaction }).eq("post_id", post.id).eq("user_id", userId);
+    setPicking("");
+    if (error) return setMessage(error.message);
+    load();
+  }
+
   async function toggleFollow(authorId: string) {
     const table = createClient().from("follows");
     const { error } = following.includes(authorId)
@@ -172,11 +202,12 @@ export default function LiveFeed({ communityId = "", topic = "", postId = "", au
       {notice && <p role="status" className="rounded-lg bg-blue-50 p-3 text-sm">{notice}</p>}
       {posts.map((p) => {
         const liked = p.likes.some((l) => l.user_id === userId);
+        const mine = p.likes.find((l) => l.user_id === userId);
         return (
           <article key={p.id} className="rounded-xl border bg-white p-4">
             <span className="float-right rounded-full bg-violet-100 px-3 py-1 text-xs font-semibold text-violet-700">{p.type}</span>
             <p className="flex items-center gap-2 font-bold">
-              {p.profiles.full_name || "New member"}
+              <Link href={`/u/${p.profiles.username}`} className="hover:text-blue-600">{p.profiles.full_name || "New member"}</Link>
               {userId && p.author_id !== userId && (
                 <button onClick={() => toggleFollow(p.author_id)}
                   className="rounded-full border px-2 py-0.5 text-xs font-semibold text-blue-600">
@@ -212,8 +243,20 @@ export default function LiveFeed({ communityId = "", topic = "", postId = "", au
 
             <div className="mt-3 flex gap-6 text-sm">
               <button onClick={() => toggleLike(p)} aria-label="Like" aria-pressed={liked} className="flex items-center gap-1">
-                <Heart size={18} className={liked ? "fill-red-500 text-red-500" : ""} /> {p.likes.length}
+                {mine ? <span className="text-base leading-none">{emojiOf(mine.reaction)}</span> : <Heart size={18} />} {p.likes.length}{new Set(p.likes.map((l) => l.reaction)).size > 1 && <span className="text-sm">{summary(p.likes)}</span>}
               </button>
+              <span className="relative">
+                <button onClick={() => setPicking(picking === p.id ? "" : p.id)} aria-label="Choose a reaction" aria-expanded={picking === p.id} className="flex items-center text-slate-500">
+                  <SmilePlus size={18} />
+                </button>
+                {picking === p.id && (
+                  <span className="absolute bottom-8 left-0 z-10 flex gap-1 rounded-xl border bg-white p-1 shadow">
+                    {reactions.map(([key, emoji]) => (
+                      <button key={key} onClick={() => react(p, key)} aria-label={`React ${key}`} className="rounded px-1.5 py-1 text-lg hover:bg-slate-100">{emoji}</button>
+                    ))}
+                  </span>
+                )}
+              </span>
               <button onClick={() => { setOpen(open === p.id ? "" : p.id); setText(""); }} aria-label="Comments" className="flex items-center gap-1">
                 <MessageCircle size={18} /> {p.comments.length}
               </button>
@@ -259,7 +302,7 @@ export default function LiveFeed({ communityId = "", topic = "", postId = "", au
               <div className="mt-3 border-t pt-3">
                 {p.comments.map((c) => (
                   <p key={c.id} className="mb-2 break-words text-sm">
-                    <b>{c.profiles.full_name || "New member"}</b> {c.body}
+                    <Link href={`/u/${c.profiles.username}`} className="font-bold hover:text-blue-600">{c.profiles.full_name || "New member"}</Link>{" "}{c.body}
                   </p>
                 ))}
                 <form onSubmit={(e) => addComment(e, p.id)} className="flex gap-2">

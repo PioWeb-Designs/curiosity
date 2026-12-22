@@ -3,11 +3,20 @@
 import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
+import Avatar, { publicImage } from "@/components/Avatar";
 import FollowStats from "@/components/FollowStats";
 import LiveFeed from "@/components/LiveFeed";
 import { createClient } from "@/lib/supabase/client";
 
-type Profile = { id: string; full_name: string | null; username: string; bio: string | null; created_at: string };
+type Profile = {
+  id: string;
+  full_name: string | null;
+  username: string;
+  bio: string | null;
+  created_at: string;
+  avatar_path: string | null;
+  cover_path: string | null;
+};
 
 function PersonContent() {
   const { username } = useParams<{ username: string }>();
@@ -24,7 +33,7 @@ function PersonContent() {
 
       const { data, error } = await supabase
         .from("profiles")
-        .select("id, full_name, username, bio, created_at")
+        .select("id, full_name, username, bio, created_at, avatar_path, cover_path")
         .eq("username", username)
         .maybeSingle();
       if (error) return setMessage(error.message);
@@ -59,14 +68,16 @@ function PersonContent() {
 
   const name = profile.full_name || "New member";
   const joined = new Date(profile.created_at).toLocaleDateString("en-GB", { month: "short", year: "numeric" });
+  const cover = publicImage(profile.cover_path);
 
   return (
     <div className="mx-auto max-w-3xl space-y-4">
       <section className="overflow-hidden rounded-xl border bg-white">
-        <div className="h-40 bg-blue-900" />
+        <div className="h-40 bg-blue-900 bg-cover bg-center"
+          style={cover ? { backgroundImage: `url('${cover}')` } : undefined} />
         <div className="p-4">
-          <div className="-mt-16 flex h-24 w-24 items-center justify-center rounded-full border-4 border-white bg-blue-100 text-3xl font-bold text-blue-700">
-            {name[0].toUpperCase()}
+          <div className="-mt-16 w-fit">
+            <Avatar name={name} path={profile.avatar_path} />
           </div>
           <h1 className="mt-2 text-2xl font-bold">{name}</h1>
           <p className="break-all text-sm text-slate-500">@{profile.username}</p>
@@ -75,10 +86,16 @@ function PersonContent() {
           {message && <p role="alert" className="mb-2 text-sm text-red-600">{message}</p>}
           <FollowStats key={String(isFollowing)} userId={profile.id} />
           {me && me !== profile.id && (
-            <button onClick={toggleFollow}
-              className={`rounded-full px-5 py-2 text-sm font-semibold ${isFollowing ? "border" : "bg-blue-600 text-white"}`}>
-              {isFollowing ? "Following" : "Follow"}
-            </button>
+            <div className="flex gap-2">
+              <button onClick={toggleFollow}
+                className={`rounded-full px-5 py-2 text-sm font-semibold ${isFollowing ? "border" : "bg-blue-600 text-white"}`}>
+                {isFollowing ? "Following" : "Follow"}
+              </button>
+              <Link href={`/messages?to=${profile.username}`}
+                className="rounded-full border px-5 py-2 text-sm font-semibold">
+                Message
+              </Link>
+            </div>
           )}
           {me && me === profile.id && (
             <Link href="/profile" className="text-sm font-semibold text-blue-600 underline">This is you. Edit your profile</Link>

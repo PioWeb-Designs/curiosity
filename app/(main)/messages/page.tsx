@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 
 type Person = { id: string; full_name: string | null; username: string };
@@ -19,7 +20,8 @@ type Message = {
 
 const emojis = ["\u{1F44D}", "\u2764\uFE0F", "\u{1F602}", "\u{1F62E}", "\u{1F622}", "\u{1F64F}"];
 
-export default function MessagesPage() {
+function MessagesContent() {
+  const to = useSearchParams().get("to");
   const [me, setMe] = useState("");
   const [messages, setMessages] = useState<Message[]>([]);
   const [active, setActive] = useState<Person | null>(null);
@@ -32,6 +34,20 @@ export default function MessagesPage() {
   const [replyTo, setReplyTo] = useState<Message | null>(null);
   const [confirming, setConfirming] = useState("");
   const [notice, setNotice] = useState("");
+  const [contacts, setContacts] = useState<Person[]>([]);
+
+  useEffect(() => {
+    if (!to || !me) return;
+    createClient()
+      .from("profiles")
+      .select("id, full_name, username")
+      .eq("username", to)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (data && data.id !== me) open(data);
+      });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [to, me]);
 
   const load = useCallback(async () => {
     const { data, error } = await createClient()
@@ -56,6 +72,13 @@ export default function MessagesPage() {
       if (!user) return setError("Please log in to use messages.");
       if (stopped) return;
       setMe(user.id);
+      supabase
+        .from("follows")
+        .select("person:profiles!follows_followee_id_fkey(id, full_name, username)")
+        .eq("follower_id", user.id)
+        .then(({ data }) =>
+          setContacts(((data ?? []) as unknown as { person: Person }[]).map((r) => r.person))
+        );
       await load();
       if (stopped) return;
       channel = supabase
@@ -204,6 +227,12 @@ export default function MessagesPage() {
           {query
             ? people.map((p) => row(p, `@${p.username}`))
             : [...chats.values()].map((c) => row(c.person, c.last))}
+          {!query && contacts.length > 0 && (
+            <div className="border-t">
+              <p className="px-4 pb-1 pt-3 text-xs font-bold uppercase text-slate-500">People you follow</p>
+              {contacts.map((c) => row(c, `@${c.username}`))}
+            </div>
+          )}
         </aside>
 
         <section className="flex h-[60vh] min-w-0 flex-col md:h-auto md:min-h-0">
@@ -284,5 +313,13 @@ export default function MessagesPage() {
         </section>
       </div>
     </div>
+  );
+}
+
+export default function MessagesPage() {
+  return (
+    <Suspense fallback={<p>Loading...</p>}>
+      <MessagesContent />
+    </Suspense>
   );
 }
