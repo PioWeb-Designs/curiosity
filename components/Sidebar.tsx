@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Atom, Bell, Bookmark, Home, Mail, Plus, Search, Settings, User, Users } from "lucide-react";
+import { Atom, Bell, Bookmark, Home, Mail, Plus, Search, Settings, Sparkles, User, Users } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 
 const links = [
@@ -14,6 +14,7 @@ const links = [
   { href: "/notifications", label: "Notifications", Icon: Bell },
   { href: "/saved", label: "Saved", Icon: Bookmark },
   { href: "/profile", label: "My Profile", Icon: User },
+  { href: "/ask", label: "Ask AI", Icon: Sparkles },
   { href: "/settings", label: "Settings", Icon: Settings },
 ];
 
