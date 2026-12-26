@@ -233,7 +233,10 @@ export default function LiveFeed({ communityId = "", topic = "", postId = "", au
             ) : (
               <p className="mt-3 whitespace-pre-wrap break-words text-sm">{p.body}</p>
             )}
-            {p.image_path && (
+            {p.image_path && /\.(mp4|webm|quicktime)$/i.test(p.image_path) && (
+              <video src={createClient().storage.from("post-images").getPublicUrl(p.image_path).data.publicUrl} controls playsInline preload="metadata" className="mt-3 max-h-96 w-full rounded-lg bg-black" />
+            )}
+            {p.image_path && !/\.(mp4|webm|quicktime)$/i.test(p.image_path) && (
               <img
                 src={createClient().storage.from("post-images").getPublicUrl(p.image_path).data.publicUrl}
                 alt="Photo attached to this post"

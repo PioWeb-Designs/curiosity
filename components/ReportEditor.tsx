@@ -109,7 +109,7 @@ export default function ReportEditor() {
           ) : (
             <p className="text-sm text-slate-500">Tick this section to include it.</p>
           )}
-          <PhotoPicker file={file} onChange={setFile} />
+          <PhotoPicker file={file} onChange={setFile} video />
         </div>
       </div>
 

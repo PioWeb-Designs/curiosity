@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  Atom, Bell, Bookmark, Home, Mail, MoreHorizontal, Plus, Search, Settings, Sparkles, User, Users, X,
+  Atom, Bell, Bookmark, Home, MessagesSquare, MoreHorizontal, Plus, Search, Settings, Sparkles, User, Users, X,
   type LucideIcon,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
@@ -15,7 +15,7 @@ const links: Item[] = [
   { href: "/feed", label: "Home", Icon: Home },
   { href: "/explore", label: "Explore", Icon: Search },
   { href: "/communities", label: "Communities", Icon: Users },
-  { href: "/messages", label: "Messages", Icon: Mail },
+  { href: "/messages", label: "Messages", Icon: MessagesSquare },
   { href: "/notifications", label: "Notifications", Icon: Bell },
   { href: "/saved", label: "Saved", Icon: Bookmark },
   { href: "/profile", label: "My Profile", Icon: User },
@@ -182,7 +182,7 @@ export default function Sidebar() {
       {alert && (
         <Link href={`/${alert}`} onClick={() => setAlert(null)} role="status"
           className="fixed right-4 top-4 z-50 flex items-center gap-3 rounded-xl border bg-white p-4 text-sm font-semibold text-slate-900 shadow-lg">
-          {alert === "messages" ? <Mail size={20} className="text-blue-600" /> : <Bell size={20} className="text-blue-600" />}
+          {alert === "messages" ? <MessagesSquare size={20} className="text-blue-600" /> : <Bell size={20} className="text-blue-600" />}
           You have a new {alert === "messages" ? "message" : "notification"}
         </Link>
       )}

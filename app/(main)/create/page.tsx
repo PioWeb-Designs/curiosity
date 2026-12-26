@@ -77,7 +77,7 @@ export default function CreatePage() {
           <textarea value={body} onChange={(e) => setBody(e.target.value)} maxLength={5000}
             aria-label="Your post" placeholder="Share a discovery, ask a question or describe an experiment..."
             className="mt-4 h-32 w-full resize-none rounded-lg border bg-white p-3" />
-          <PhotoPicker file={file} onChange={setFile} />
+          <PhotoPicker file={file} onChange={setFile} video />
           {message && <p role="alert" className="mt-2 text-sm text-red-600">{message}</p>}
           <div className="mt-3 flex flex-wrap justify-end gap-3">
             <select aria-label="Post type" className={field} value={type} onChange={(e) => setType(e.target.value)}>

@@ -3,13 +3,17 @@
 import { useEffect, useState } from "react";
 import { ImagePlus, X } from "lucide-react";
 
-type Props = { file: File | null; onChange: (file: File | null) => void };
-const types = ["image/jpeg", "image/png", "image/webp"];
+type Props = { file: File | null; onChange: (file: File | null) => void; video?: boolean };
 
-export default function PhotoPicker({ file, onChange }: Props) {
+const imageTypes = ["image/jpeg", "image/png", "image/webp"];
+const videoTypes = ["video/mp4", "video/webm", "video/quicktime"];
+const MAX_IMAGE = 5 * 1024 * 1024;
+const MAX_VIDEO = 25 * 1024 * 1024;
+
+export default function PhotoPicker({ file, onChange, video = false }: Props) {
   const [preview, setPreview] = useState("");
-  const [dragging, setDragging] = useState(false);
   const [error, setError] = useState("");
+  const accepted = video ? [...imageTypes, ...videoTypes] : imageTypes;
 
   useEffect(() => {
     if (!file) return setPreview("");
@@ -20,8 +24,13 @@ export default function PhotoPicker({ file, onChange }: Props) {
 
   function choose(next?: File) {
     if (!next) return;
-    if (!types.includes(next.type)) return setError("Use a JPG, PNG or WebP photo.");
-    if (next.size > 5 * 1024 * 1024) return setError("The photo must be 5 MB or smaller.");
+    if (!accepted.includes(next.type)) {
+      return setError(video ? "Choose a photo or a short MP4, WebM or MOV video." : "Choose a JPG, PNG or WebP photo.");
+    }
+    const isVideo = videoTypes.includes(next.type);
+    if (next.size > (isVideo ? MAX_VIDEO : MAX_IMAGE)) {
+      return setError(isVideo ? "The video must be 25 MB or smaller." : "The photo must be 5 MB or smaller.");
+    }
     setError("");
     onChange(next);
   }
@@ -30,25 +39,21 @@ export default function PhotoPicker({ file, onChange }: Props) {
     <div className="mt-3">
       {file && preview ? (
         <div className="relative overflow-hidden rounded-xl border bg-slate-100">
-          <img src={preview} alt="Preview of your photo" className="max-h-96 w-full object-contain" />
-          <button type="button" onClick={() => onChange(null)} aria-label="Remove photo"
+          {file.type.startsWith("video/") ? (
+            <video src={preview} controls playsInline className="max-h-96 w-full bg-black" />
+          ) : (
+            <img src={preview} alt="Preview of your photo" className="max-h-96 w-full object-contain" />
+          )}
+          <button type="button" onClick={() => onChange(null)} aria-label="Remove"
             className="absolute right-2 top-2 rounded-full bg-black/70 p-2 text-white">
             <X size={18} />
           </button>
         </div>
       ) : (
-        <label
-          onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
-          onDragLeave={() => setDragging(false)}
-          onDrop={(e) => { e.preventDefault(); setDragging(false); choose(e.dataTransfer.files[0]); }}
-          className={`flex cursor-pointer flex-col items-center gap-1 rounded-xl border-2 border-dashed p-8 text-center focus-within:border-blue-600 hover:bg-slate-50 ${
-            dragging ? "border-blue-600 bg-blue-50" : "border-slate-200"
-          }`}
-        >
-          <span className="rounded-full bg-blue-50 p-3 text-blue-600"><ImagePlus size={26} /></span>
-          <span className="font-semibold">Add photo</span>
-          <span className="text-xs text-slate-500">or drag and drop · JPG, PNG, WebP up to 5 MB</span>
-          <input type="file" accept={types.join(",")} className="sr-only"
+        <label className="flex w-fit cursor-pointer items-center gap-2 rounded-lg border px-4 py-2 text-sm font-semibold hover:bg-slate-50 focus-within:ring-2 focus-within:ring-blue-600">
+          <ImagePlus size={20} className="text-green-600" />
+          {video ? "Photo/video" : "Add photo"}
+          <input type="file" accept={accepted.join(",")} className="sr-only"
             onChange={(e) => { choose(e.target.files?.[0]); e.target.value = ""; }} />
         </label>
       )}
