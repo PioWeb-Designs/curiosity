@@ -241,9 +241,14 @@ export default function LiveFeed({ communityId = "", topic = "", postId = "", au
               />
             )}
 
-            <div className="mt-3 flex gap-6 text-sm">
+            {p.likes.length > 0 && (
+              <p className="mt-3 flex items-center gap-1 text-sm text-slate-600">
+                <span className="text-base leading-none">{summary(p.likes)}</span> {p.likes.length}
+              </p>
+            )}
+            <div className="mt-2 flex gap-6 text-sm">
               <button onClick={() => toggleLike(p)} aria-label="Like" aria-pressed={liked} className="flex items-center gap-1">
-                {mine ? <span className="text-base leading-none">{emojiOf(mine.reaction)}</span> : <Heart size={18} />} {p.likes.length}{new Set(p.likes.map((l) => l.reaction)).size > 1 && <span className="text-sm">{summary(p.likes)}</span>}
+                {mine ? <span className="text-base leading-none">{emojiOf(mine.reaction)}</span> : <Heart size={18} />}
               </button>
               <span className="relative">
                 <button onClick={() => setPicking(picking === p.id ? "" : p.id)} aria-label="Choose a reaction" aria-expanded={picking === p.id} className="flex items-center text-slate-500">
