@@ -73,3 +73,21 @@
     font-size: 16px !important;
   }
 }
+
+/* Splash screen: shown when the installed app opens */
+.splash {
+  display: none;
+  transition: opacity 0.4s ease;
+}
+@media (display-mode: standalone) {
+  .splash {
+    display: flex;
+  }
+}
+.splash-forced {
+  display: flex;
+}
+.splash-fade {
+  opacity: 0;
+  pointer-events: none;
+}
