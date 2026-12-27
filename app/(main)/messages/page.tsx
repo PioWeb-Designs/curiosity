@@ -1,16 +1,20 @@
 "use client";
 
 import { Suspense, useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import { ArrowLeft } from "lucide-react";
+import { publicImage } from "@/components/Avatar";
 import { createClient } from "@/lib/supabase/client";
 
-type Person = { id: string; full_name: string | null; username: string };
+type Person = { id: string; full_name: string | null; username: string; avatar_path: string | null };
 type Reaction = { user_id: string; emoji: string };
 type Message = {
   id: string;
   sender_id: string;
   recipient_id: string;
   body: string;
+  created_at: string;
   read_at: string | null;
   reply_to: string | null;
   sender: Person;
@@ -19,6 +23,24 @@ type Message = {
 };
 
 const emojis = ["\u{1F44D}", "\u2764\uFE0F", "\u{1F602}", "\u{1F62E}", "\u{1F622}", "\u{1F64F}"];
+
+function Face({ person, size = "h-12 w-12" }: { person: Person; size?: string }) {
+  const url = publicImage(person.avatar_path);
+  const name = person.full_name || person.username;
+  if (url) return <img src={url} alt="" className={`${size} shrink-0 rounded-full object-cover`} />;
+  return (
+    <span className={`${size} flex shrink-0 items-center justify-center rounded-full bg-blue-100 font-bold text-blue-700`}>
+      {name[0].toUpperCase()}
+    </span>
+  );
+}
+
+function shortTime(iso: string) {
+  const d = new Date(iso);
+  return d.toDateString() === new Date().toDateString()
+    ? d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })
+    : d.toLocaleDateString("en-GB", { day: "2-digit", month: "short" });
+}
 
 function MessagesContent() {
   const to = useSearchParams().get("to");
@@ -40,7 +62,7 @@ function MessagesContent() {
     if (!to || !me) return;
     createClient()
       .from("profiles")
-      .select("id, full_name, username")
+      .select("id, full_name, username, avatar_path")
       .eq("username", to)
       .maybeSingle()
       .then(({ data }) => {
@@ -52,9 +74,9 @@ function MessagesContent() {
   const load = useCallback(async () => {
     const { data, error } = await createClient()
       .from("messages")
-      .select(`id, sender_id, recipient_id, body, read_at, reply_to,
-        sender:profiles!messages_sender_id_fkey(id, full_name, username),
-        recipient:profiles!messages_recipient_id_fkey(id, full_name, username),
+      .select(`id, sender_id, recipient_id, body, created_at, read_at, reply_to,
+        sender:profiles!messages_sender_id_fkey(id, full_name, username, avatar_path),
+        recipient:profiles!messages_recipient_id_fkey(id, full_name, username, avatar_path),
         message_reactions(user_id, emoji)`)
       .order("created_at", { ascending: false })
       .limit(500);
@@ -74,7 +96,7 @@ function MessagesContent() {
       setMe(user.id);
       supabase
         .from("follows")
-        .select("person:profiles!follows_followee_id_fkey(id, full_name, username)")
+        .select("person:profiles!follows_followee_id_fkey(id, full_name, username, avatar_path)")
         .eq("follower_id", user.id)
         .then(({ data }) =>
           setContacts(((data ?? []) as unknown as { person: Person }[]).map((r) => r.person))
@@ -131,7 +153,7 @@ function MessagesContent() {
     if (term.length < 2) return setPeople([]);
     const { data } = await createClient()
       .from("profiles")
-      .select("id, full_name, username")
+      .select("id, full_name, username, avatar_path")
       .or(`username.ilike.%${term}%,full_name.ilike.%${term}%`)
       .neq("id", me)
       .limit(8);
@@ -186,11 +208,18 @@ function MessagesContent() {
 
   const other = (m: Message) => (m.sender_id === me ? m.recipient : m.sender);
 
-  // newest conversation first
-  const chats = new Map<string, { person: Person; last: string }>();
+  const chats = new Map<string, { person: Person; last: string; time: string; unread: number }>();
   [...messages].reverse().forEach((m) => {
     const person = other(m);
-    if (!chats.has(person.id)) chats.set(person.id, { person, last: m.body });
+    if (!chats.has(person.id)) {
+      chats.set(person.id, { person, last: (m.sender_id === me ? "You: " : "") + m.body, time: m.created_at, unread: 0 });
+    }
+  });
+  messages.forEach((m) => {
+    if (m.recipient_id === me && !m.read_at) {
+      const chat = chats.get(m.sender_id);
+      if (chat) chat.unread += 1;
+    }
   });
   const thread = active ? messages.filter((m) => other(m).id === active.id) : [];
 
@@ -201,44 +230,85 @@ function MessagesContent() {
     setText("");
     setSelected("");
     setReplyTo(null);
+    setError("");
+    setNotice("");
   }
 
-  function row(person: Person, detail: string) {
+  function row(person: Person, detail: string, time?: string, unread = 0) {
     return (
       <button key={person.id} onClick={() => open(person)}
-        className={`block w-full px-4 py-3 text-left ${active?.id === person.id ? "bg-blue-50" : "hover:bg-slate-50"}`}>
-        <p className="text-sm font-bold">{person.full_name || "New member"}</p>
-        <p className="truncate text-xs text-slate-500">{detail}</p>
+        className={`flex w-full items-center gap-3 px-4 py-3 text-left ${active?.id === person.id ? "bg-blue-50" : "hover:bg-slate-50"}`}>
+        <Face person={person} />
+        <span className="min-w-0 flex-1">
+          <span className={`block truncate text-sm ${unread ? "font-extrabold" : "font-semibold"}`}>
+            {person.full_name || "New member"}
+          </span>
+          <span className={`block truncate text-xs ${unread ? "font-semibold text-slate-900" : "text-slate-500"}`}>{detail}</span>
+        </span>
+        {time && <span className="text-[11px] text-slate-500">{shortTime(time)}</span>}
+        {unread > 0 && (
+          <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-blue-600 px-1 text-[11px] font-bold text-white">
+            {unread}
+          </span>
+        )}
       </button>
     );
   }
 
+  const status = (error || notice) && (
+    <p role={error ? "alert" : "status"} className={`px-4 py-1 text-sm ${error ? "text-red-600" : "text-blue-700"}`}>
+      {error || notice}
+    </p>
+  );
+
   return (
-    <div className="mx-auto max-w-5xl space-y-2">
-      {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
-      {notice && <p role="status" className="text-sm text-blue-700">{notice}</p>}
-      <div className="grid overflow-hidden rounded-xl border bg-white md:h-[80vh] md:grid-cols-[280px_1fr]">
-        <aside className="max-h-72 overflow-y-auto border-b md:max-h-none md:min-h-0 md:border-b-0 md:border-r">
+    <div className="mx-auto max-w-5xl">
+      <div className="overflow-hidden rounded-xl border bg-white md:grid md:h-[80vh] md:grid-cols-[320px_1fr]">
+        {/* Chat list */}
+        <aside className={`${active ? "hidden md:block" : "block"} overflow-y-auto border-slate-200 md:min-h-0 md:border-r`}>
           <div className="p-4">
-            <h1 className="mb-3 text-xl font-bold">Messages</h1>
+            <h1 className="mb-3 text-2xl font-extrabold">Messages</h1>
             <input value={query} onChange={(e) => findPeople(e.target.value)} aria-label="Find a person"
-              placeholder="Find a person..." className="w-full rounded-full border bg-white px-4 py-2 text-sm" />
+              placeholder="Search people" className="w-full rounded-full border bg-slate-50 px-4 py-2 text-sm" />
           </div>
-          {query
-            ? people.map((p) => row(p, `@${p.username}`))
-            : [...chats.values()].map((c) => row(c.person, c.last))}
-          {!query && contacts.length > 0 && (
-            <div className="border-t">
-              <p className="px-4 pb-1 pt-3 text-xs font-bold uppercase text-slate-500">People you follow</p>
-              {contacts.map((c) => row(c, `@${c.username}`))}
-            </div>
+          {!active && status}
+
+          {query ? (
+            people.map((p) => row(p, `@${p.username}`))
+          ) : (
+            <>
+              {contacts.length > 0 && (
+                <div className="flex gap-4 overflow-x-auto px-4 pb-3">
+                  {contacts.map((c) => (
+                    <button key={c.id} onClick={() => open(c)} className="flex w-16 shrink-0 flex-col items-center gap-1">
+                      <Face person={c} size="h-14 w-14" />
+                      <span className="w-full truncate text-center text-xs">{(c.full_name || c.username).split(" ")[0]}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+              {[...chats.values()].map((c) => row(c.person, c.last, c.time, c.unread))}
+              {chats.size === 0 && (
+                <p className="px-4 py-6 text-sm text-slate-500">No chats yet. Search for someone to say hello.</p>
+              )}
+            </>
           )}
         </aside>
 
-        <section className="flex h-[60vh] min-w-0 flex-col md:h-auto md:min-h-0">
+        {/* Conversation: full screen on phones */}
+        <section className={`${active ? "fixed inset-0 z-40 flex flex-col bg-white md:static md:z-auto" : "hidden md:flex"} min-w-0 flex-col md:min-h-0`}>
           {active ? (
             <>
-              <h2 className="border-b p-4 font-bold">{active.full_name || active.username}</h2>
+              <header className="flex items-center gap-3 border-b px-3 py-3 pt-[calc(0.75rem+env(safe-area-inset-top,0px))] md:pt-3">
+                <button onClick={() => setActive(null)} aria-label="Back to chats" className="rounded-full p-2 hover:bg-slate-100 md:hidden">
+                  <ArrowLeft size={22} />
+                </button>
+                <Link href={`/u/${active.username}`} className="flex min-w-0 items-center gap-3">
+                  <Face person={active} size="h-10 w-10" />
+                  <span className="truncate font-bold">{active.full_name || active.username}</span>
+                </Link>
+              </header>
+
               <div className="flex flex-1 flex-col-reverse overflow-y-auto p-4">
                 <div className="space-y-3">
                   {thread.map((m) => {
@@ -250,7 +320,7 @@ function MessagesContent() {
                       <div key={m.id} className={`flex flex-col ${mine ? "items-end" : "items-start"}`}>
                         <button type="button" aria-expanded={selected === m.id}
                           onClick={() => { setSelected(selected === m.id ? "" : m.id); setConfirming(""); setNotice(""); }}
-                          className={`w-fit max-w-[75%] whitespace-pre-wrap break-words rounded-xl px-4 py-2 text-left text-sm ${mine ? "bg-blue-600 text-white" : "bg-slate-100"}`}>
+                          className={`w-fit max-w-[80%] whitespace-pre-wrap break-words rounded-2xl px-4 py-2 text-left text-sm ${mine ? "bg-blue-600 text-white" : "bg-slate-100"}`}>
                           {quoted && (
                             <span className="mb-1 block border-l-2 border-current pl-2 text-xs opacity-80">
                               {quoted.body.slice(0, 80)}
@@ -294,21 +364,22 @@ function MessagesContent() {
                 </div>
               </div>
 
+              {status}
               {replyTo && (
                 <div className="flex items-center justify-between gap-2 border-t bg-slate-50 px-4 py-2 text-xs">
                   <span className="min-w-0 truncate">Replying to: {replyTo.body}</span>
                   <button onClick={() => setReplyTo(null)} aria-label="Cancel reply" className="font-semibold">Cancel</button>
                 </div>
               )}
-              <form onSubmit={send} className="flex gap-2 border-t p-3">
+              <form onSubmit={send} className="flex gap-2 border-t p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))]">
                 <input value={text} onChange={(e) => setText(e.target.value)} maxLength={2000}
-                  aria-label="Message" placeholder="Type a message..."
-                  className="min-w-0 flex-1 rounded-full border bg-white px-4 py-2 text-sm" />
+                  aria-label="Message" placeholder="Message"
+                  className="min-w-0 flex-1 rounded-full border bg-slate-50 px-4 py-2 text-sm" />
                 <button className="rounded-full bg-blue-600 px-5 text-sm font-semibold text-white">Send</button>
               </form>
             </>
           ) : (
-            <p className="m-auto p-6 text-slate-500">Find a person to start chatting.</p>
+            <p className="m-auto p-6 text-slate-500">Select a chat or search for someone to start.</p>
           )}
         </section>
       </div>
