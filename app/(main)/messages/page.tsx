@@ -1,9 +1,9 @@
 "use client";
 
-import { Suspense, useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Mic, Play } from "lucide-react";
 import { publicImage } from "@/components/Avatar";
 import { createClient } from "@/lib/supabase/client";
 
@@ -17,6 +17,8 @@ type Message = {
   created_at: string;
   read_at: string | null;
   reply_to: string | null;
+  audio_path: string | null;
+  audio_seconds: number | null;
   sender: Person;
   recipient: Person;
   message_reactions: Reaction[];
@@ -42,6 +44,31 @@ function shortTime(iso: string) {
     : d.toLocaleDateString("en-GB", { day: "2-digit", month: "short" });
 }
 
+function clock(total: number) {
+  const m = Math.floor(total / 60);
+  const s = total % 60;
+  return `${m}:${String(s).padStart(2, "0")}`;
+}
+
+function VoiceBubble({ path, seconds, mine }: { path: string; seconds: number | null; mine: boolean }) {
+  const [url, setUrl] = useState("");
+  const [failed, setFailed] = useState(false);
+
+  async function play() {
+    const { data, error } = await createClient().storage.from("voice-messages").createSignedUrl(path, 3600);
+    if (error || !data) return setFailed(true);
+    setUrl(data.signedUrl);
+  }
+
+  if (url) return <audio src={url} controls autoPlay className="mt-1 h-10 max-w-full" />;
+  return (
+    <button onClick={play}
+      className={`mt-1 flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold ${mine ? "bg-blue-100 text-blue-700" : "bg-slate-200"}`}>
+      <Play size={16} /> {failed ? "Could not load" : clock(seconds ?? 0)}
+    </button>
+  );
+}
+
 function MessagesContent() {
   const to = useSearchParams().get("to");
   const [me, setMe] = useState("");
@@ -57,6 +84,97 @@ function MessagesContent() {
   const [confirming, setConfirming] = useState("");
   const [notice, setNotice] = useState("");
   const [contacts, setContacts] = useState<Person[]>([]);
+  const [recording, setRecording] = useState(false);
+  const [seconds, setSeconds] = useState(0);
+  const recorder = useRef<MediaRecorder | null>(null);
+  const chunks = useRef<Blob[]>([]);
+  const timer = useRef<ReturnType<typeof setInterval> | null>(null);
+  const keep = useRef(false);
+  const startedAt = useRef(0);
+
+  function stopTimer() {
+    if (timer.current) {
+      clearInterval(timer.current);
+      timer.current = null;
+    }
+  }
+
+  function finishRecording(send: boolean) {
+    keep.current = send;
+    const rec = recorder.current;
+    if (rec && rec.state !== "inactive") rec.stop();
+  }
+
+  async function sendVoice(blob: Blob, target: Person, duration: number) {
+    if (blob.size < 1000) return setError("That recording was too short.");
+    const supabase = createClient();
+    const base = blob.type.split(";")[0] || "audio/webm";
+    const ext = base.includes("mp4") ? "m4a" : base.includes("ogg") ? "ogg" : "webm";
+    const path = `${me}/${crypto.randomUUID()}.${ext}`;
+    const { error: uploadError } = await supabase.storage.from("voice-messages").upload(path, blob, { contentType: base });
+    if (uploadError) return setError(uploadError.message);
+    const { error } = await supabase.from("messages").insert({
+      recipient_id: target.id,
+      body: "Voice message",
+      audio_path: path,
+      audio_seconds: duration,
+    });
+    if (error) {
+      await supabase.storage.from("voice-messages").remove([path]);
+      return setError(error.code === "42501" ? "This person is not accepting messages from you." : error.message);
+    }
+    setError("");
+    load();
+  }
+
+  async function startRecording() {
+    setError("");
+    const target = active;
+    if (!target) return;
+    if (typeof MediaRecorder === "undefined" || !navigator.mediaDevices?.getUserMedia) {
+      return setError("Voice messages are not supported in this browser.");
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const types = ["audio/webm;codecs=opus", "audio/mp4", "audio/webm", "audio/ogg"];
+      const mime = types.find((type) => MediaRecorder.isTypeSupported(type)) ?? "";
+      const rec = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
+      chunks.current = [];
+      keep.current = false;
+      rec.ondataavailable = (e) => {
+        if (e.data.size > 0) chunks.current.push(e.data);
+      };
+      rec.onstop = () => {
+        stream.getTracks().forEach((track) => track.stop());
+        stopTimer();
+        setRecording(false);
+        if (keep.current) {
+          const duration = Math.max(1, Math.round((Date.now() - startedAt.current) / 1000));
+          void sendVoice(new Blob(chunks.current, { type: rec.mimeType || mime || "audio/webm" }), target, duration);
+        }
+      };
+      rec.start();
+      recorder.current = rec;
+      startedAt.current = Date.now();
+      setSeconds(0);
+      setRecording(true);
+      timer.current = setInterval(() => setSeconds((s) => s + 1), 1000);
+    } catch {
+      setError("Allow microphone access to send voice messages.");
+    }
+  }
+
+  useEffect(() => {
+    if (recording && seconds >= 120) finishRecording(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [recording, seconds]);
+
+  useEffect(() => () => {
+    keep.current = false;
+    if (recorder.current && recorder.current.state !== "inactive") recorder.current.stop();
+    stopTimer();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     if (!to || !me) return;
@@ -74,7 +192,7 @@ function MessagesContent() {
   const load = useCallback(async () => {
     const { data, error } = await createClient()
       .from("messages")
-      .select(`id, sender_id, recipient_id, body, created_at, read_at, reply_to,
+      .select(`id, sender_id, recipient_id, body, created_at, read_at, reply_to, audio_path, audio_seconds,
         sender:profiles!messages_sender_id_fkey(id, full_name, username, avatar_path),
         recipient:profiles!messages_recipient_id_fkey(id, full_name, username, avatar_path),
         message_reactions(user_id, emoji)`)
@@ -199,7 +317,9 @@ function MessagesContent() {
   }
 
   async function remove(m: Message) {
-    const { error } = await createClient().from("messages").delete().eq("id", m.id);
+    const supabase = createClient();
+    const { error } = await supabase.from("messages").delete().eq("id", m.id);
+    if (!error && m.audio_path) await supabase.storage.from("voice-messages").remove([m.audio_path]);
     if (error) return setError(error.message);
     setConfirming("");
     setSelected("");
@@ -326,9 +446,10 @@ function MessagesContent() {
                               {quoted.body.slice(0, 80)}
                             </span>
                           )}
-                          {m.body}
+                          {m.audio_path ? "\u{1F3A4} Voice message" : m.body}
                         </button>
 
+                        {m.audio_path && <VoiceBubble path={m.audio_path} seconds={m.audio_seconds} mine={mine} />}
                         {counts.size > 0 && (
                           <span className="mt-1 flex gap-1 text-xs">
                             {[...counts.entries()].map(([emoji, n]) => (
@@ -371,11 +492,24 @@ function MessagesContent() {
                   <button onClick={() => setReplyTo(null)} aria-label="Cancel reply" className="font-semibold">Cancel</button>
                 </div>
               )}
-              <form onSubmit={send} className="flex gap-2 border-t p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))]">
+              {recording && (
+                <div className="flex items-center gap-3 border-t p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))]">
+                  <span className="h-3 w-3 animate-pulse rounded-full bg-red-600" />
+                  <span className="flex-1 text-sm font-semibold">Recording {clock(seconds)}</span>
+                  <button type="button" onClick={() => finishRecording(false)} className="rounded-full border px-4 py-2 text-sm font-semibold">Cancel</button>
+                  <button type="button" onClick={() => finishRecording(true)} className="rounded-full bg-blue-600 px-4 py-2 text-sm font-semibold text-white">Send</button>
+                </div>
+              )}
+              <form onSubmit={send} className={`${recording ? "hidden" : "flex"} gap-2 border-t p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))]`}>
                 <input value={text} onChange={(e) => setText(e.target.value)} maxLength={2000}
                   aria-label="Message" placeholder="Message"
                   className="min-w-0 flex-1 rounded-full border bg-slate-50 px-4 py-2 text-sm" />
-                <button className="rounded-full bg-blue-600 px-5 text-sm font-semibold text-white">Send</button>
+                {text.trim() ? (
+                  <button className="rounded-full bg-blue-600 px-5 text-sm font-semibold text-white">Send</button>
+                ) : (
+                  <button type="button" onClick={startRecording} aria-label="Record a voice message"
+                    className="rounded-full border p-2.5 text-blue-600"><Mic size={20} /></button>
+                )}
               </form>
             </>
           ) : (
