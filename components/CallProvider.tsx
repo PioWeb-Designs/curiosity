@@ -270,7 +270,7 @@ export default function CallProvider({ children }: { children: React.ReactNode }
       return;
     }
     ringTimer.current = setTimeout(() => {
-      if (callRef.current?.id === data.id && callRef.current.phase === "outgoing") void endCall("No answer.", "missed");
+      if (callRef.current?.id === data.id && callRef.current?.phase === "outgoing") void endCall("No answer.", "missed");
     }, 45000);
   }
 
