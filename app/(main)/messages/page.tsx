@@ -3,7 +3,8 @@
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { ArrowLeft, Mic, Play } from "lucide-react";
+import { ArrowLeft, Mic, Phone, Play, Video } from "lucide-react";
+import { useCall } from "@/components/CallProvider";
 import { publicImage } from "@/components/Avatar";
 import { createClient } from "@/lib/supabase/client";
 
@@ -71,6 +72,7 @@ function VoiceBubble({ path, seconds, mine }: { path: string; seconds: number | 
 
 function MessagesContent() {
   const to = useSearchParams().get("to");
+  const { startCall, busy } = useCall();
   const [me, setMe] = useState("");
   const [messages, setMessages] = useState<Message[]>([]);
   const [active, setActive] = useState<Person | null>(null);
@@ -427,6 +429,10 @@ function MessagesContent() {
                   <Face person={active} size="h-10 w-10" />
                   <span className="truncate font-bold">{active.full_name || active.username}</span>
                 </Link>
+                <div className="ml-auto flex gap-1">
+                  <button onClick={() => startCall(active, "audio")} disabled={busy} aria-label="Voice call" className="rounded-full p-2 text-blue-600 hover:bg-slate-100 disabled:opacity-40"><Phone size={20} /></button>
+                  <button onClick={() => startCall(active, "video")} disabled={busy} aria-label="Video call" className="rounded-full p-2 text-blue-600 hover:bg-slate-100 disabled:opacity-40"><Video size={20} /></button>
+                </div>
               </header>
 
               <div className="flex flex-1 flex-col-reverse overflow-y-auto p-4">
